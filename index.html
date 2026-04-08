@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Parkour">
+    <meta name="theme-color" content="#667eea">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect fill='%23667eea' width='180' height='180'/><text x='50%' y='50%' font-size='100' fill='white' text-anchor='middle' dominant-baseline='central'>P</text></svg>">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect fill='%23667eea' width='180' height='180'/><text x='50%' y='50%' font-size='100' fill='white' text-anchor='middle' dominant-baseline='central'>P</text></svg>">
+    <link rel="manifest" href="data:application/manifest+json,{"name":"Parkour Game","short_name":"Parkour","start_url":"/","display":"fullscreen","background_color":"#667eea","theme_color":"#667eea","scope":"/"}">
+    <title>Parkour Spiel v2</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            position: fixed;
+            top: 0;
+            left: 0;
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        }
+
+        .game-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 800px;
+            max-height: 600px;
+            aspect-ratio: 4 / 3;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .game-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(to bottom, #87CEEB 0%, #E0F6FF 100%);
+            transform-origin: 0 0;
+        }
+
+        .world {
+            position: relative;
+            width: 4000px;
+            height: 2000px;
+        }
+
+        .player {
+            position: absolute;
+            width: 30px;
+            height: 40px;
+            background: #FF6B6B;
+            border-radius: 5px;
+            transition: background 0.1s;
+            z-index: 50;
+        }
+
+        .player.jumping {
+            background: #FF8E8E;
+        }
+
+        .platform {
+            position: absolute;
+            background: #8B7355;
+            border: 2px solid #654321;
+        }
+
+        .obstacle {
+            position: absolute;
+            background: #FF4444;
+            border: 2px solid #CC0000;
+        }
+
+        .coin {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: #FFD700;
+            border-radius: 50%;
+            border: 2px solid #FFA500;
+            transition: all 0.2s;
+        }
+
+        .coin.collected {
+            display: none;
+        }
+
+        .goal {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            background: #00DD00;
+            border-radius: 5px;
+            border: 3px solid #00AA00;
+            transition: all 0.2s;
+        }
+
+        .goal.locked {
+            background: #FF5555;
+            border-color: #CC0000;
+        }
+
+        .hud {
+            position: fixed;
+            top: 10px;
+            left: 10px;
+            color: white;
+            font-size: 18px;
+            z-index: 200;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .score {
+            margin-bottom: 10px;
+        }
+
+        .level-text {
+            margin-bottom: 10px;
+        }
+
+        .lives {
+            margin-bottom: 10px;
+        }
+
+        .coins-remaining {
+            margin-bottom: 10px;
+            color: #FFD700;
+        }
+
+        .countdown {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 80px;
+            font-weight: bold;
+            color: white;
+            z-index: 250;
+            text-shadow: 4px 4px 8px rgba(0, 0, 0, 0.8);
+            display: none;
+        }
+
+        .game-over {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            z-index: 300;
+            display: none;
+        }
+
+        .game-over h1 {
+            font-size: 36px;
+            margin-bottom: 20px;
+        }
+
+        .game-over p {
+            font-size: 20px;
+            margin-bottom: 20px;
+        }
+
+        .game-over button {
+            padding: 10px 30px;
+            font-size: 18px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            -webkit-appearance: none;
+        }
+
+        .game-over button:active {
+            background: #764ba2;
+        }
+
+        .instructions {
+            position: fixed;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 12px;
+            text-align: center;
+            z-index: 200;
+        }
+
+        @media (max-width: 600px) {
+            .hud {
+                font-size: 14px;
+            }
+            .instructions {
+                font-size: 10px;
+            }
+            .countdown {
+                font-size: 60px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-wrapper" id="gameWrapper">
+        <div class="game-container" id="gameContainer">
+            <div class="world" id="world">
+                <div class="player" id="player"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="startOverlay" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);z-index:260;">
+        <div style="text-align:center;color:white;background:rgba(0,0,0,.35);padding:24px 20px;border-radius:16px;backdrop-filter:blur(6px);max-width:320px;">
+            <h2 style="font-size:28px;margin-bottom:12px;">Parkour Spiel</h2>
+            <p style="font-size:16px;margin-bottom:16px;line-height:1.4;">Tippe auf Start, damit das Spiel richtig beginnt.</p>
+            <button id="startButton" style="padding:14px 24px;font-size:18px;font-weight:bold;background:#00aa55;color:white;border:none;border-radius:12px;">Start</button>
+        </div>
+    </div>
+
+    <div class="countdown" id="countdown"></div>
+
+    <div class="hud">
+        <div class="level-text">Level: <span id="level">1</span>/6</div>
+        <div class="score">Münzen: <span id="score">0</span></div>
+        <div class="coins-remaining">Noch zu sammeln: <span id="coinsRemaining">0</span></div>
+        <div class="lives">Leben: <span id="lives">3</span></div>
+    </div>
+
+    <div class="game-over" id="gameOver">
+        <h1 id="gameOverTitle">Game Over</h1>
+        <p id="gameOverText"></p>
+        <button onclick="location.reload()">Nochmal spielen</button>
+    </div>
+
+    <div class="instructions">
+        ← → zum Laufen | LEERTASTE zum Springen | Ziel erreichen!<br>
+        Auf iPhone: Tippe links/rechts zum Laufen, tippe oben zum Springen
+    </div>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('data:application/javascript,self.addEventListener("install",e=>self.skipWaiting());self.addEventListener("activate",e=>e.waitUntil(clients.claim()));');
+        }
+
+        const gameWrapper = document.getElementById('gameWrapper');
+        const world = document.getElementById('world');
+        const player = document.getElementById('player');
+        const scoreDisplay = document.getElementById('score');
+        const coinsRemainingDisplay = document.getElementById('coinsRemaining');
+        const livesDisplay = document.getElementById('lives');
+        const levelDisplay = document.getElementById('level');
+        const gameOverScreen = document.getElementById('gameOver');
+        const countdownDisplay = document.getElementById('countdown');
+        const startOverlay = document.getElementById('startOverlay');
+        const startButton = document.getElementById('startButton');
+
+        let playerX = 100;
+        let playerY = 1500;
+        let playerVelY = 0;
+        let playerVelX = 0;
+        let isJumping = false;
+        let score = 0;
+        let lives = 3;
+        let level = 1;
+        let gameActive = false;
+        let levelTransitioning = false;
+        let countdownActive = true;
+        let countdownTime = 3;
+
+        const gravity = 0.5;
+        const jumpPower = 15;
+        const moveSpeed = 5;
+
+        let platforms = [];
+        let obstacles = [];
+        let coins = [];
+        let totalCoinsInLevel = 0;
+
+        let cameraX = 0;
+        let cameraY = 0;
+        const viewportWidth = gameWrapper.clientWidth;
+        const viewportHeight = gameWrapper.clientHeight;
+
+        let goal = null;
+        let goalX = 0;
+        let goalY = 0;
+        let goalLocked = true;
+
+        let touchLeftActive = false;
+        let touchRightActive = false;
+
+        const keys = {};
+        window.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            if (e.key === ' ') {
+                e.preventDefault();
+                jump();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+
+        gameWrapper.addEventListener('touchstart', (e) => {
+            const touch = e.touches[0];
+            const rect = gameWrapper.getBoundingClientRect();
+            const touchX = touch.clientX - rect.left;
+            const touchY = touch.clientY - rect.top;
+
+            if (touchY < rect.height / 3) {
+                jump();
+            } else if (touchX < rect.width / 2) {
+                touchLeftActive = true;
+            } else {
+                touchRightActive = true;
+            }
+        }, { passive: true });
+
+        gameWrapper.addEventListener('touchmove', (e) => {
+            const touch = e.touches[0];
+            const rect = gameWrapper.getBoundingClientRect();
+            const touchX = touch.clientX - rect.left;
+
+            if (touchX < rect.width / 2) {
+                touchLeftActive = true;
+                touchRightActive = false;
+            } else {
+                touchLeftActive = false;
+                touchRightActive = true;
+            }
+        }, { passive: true });
+
+        gameWrapper.addEventListener('touchend', () => {
+            touchLeftActive = false;
+            touchRightActive = false;
+        }, { passive: true });
+
+        function startCountdown() {
+            countdownActive = true;
+            countdownTime = 3;
+            gameActive = false;
+            countdownDisplay.style.display = 'block';
+            countdownDisplay.textContent = '3';
+
+            const countdownInterval = setInterval(() => {
+                countdownTime--;
+                if (countdownTime <= 0) {
+                    clearInterval(countdownInterval);
+                    countdownDisplay.style.display = 'none';
+                    countdownActive = false;
+                    gameActive = true;
+                } else {
+                    countdownDisplay.textContent = countdownTime;
+                }
+            }, 1000);
+        }
+
+        function jump() {
+            if (!isJumping && gameActive && !countdownActive) {
+                playerVelY = -jumpPower;
+                isJumping = true;
+                player.classList.add('jumping');
+            }
+        }
+
+        function createPlatform(x, y, width, height) {
+            const platform = document.createElement('div');
+            platform.className = 'platform';
+            platform.style.left = x + 'px';
+            platform.style.top = y + 'px';
+            platform.style.width = width + 'px';
+            platform.style.height = height + 'px';
+            world.appendChild(platform);
+            platforms.push({x, y, width, height});
+        }
+
+        function createObstacle(x, y, width, height) {
+            const obstacle = document.createElement('div');
+            obstacle.className = 'obstacle';
+            obstacle.style.left = x + 'px';
+            obstacle.style.top = y + 'px';
+            obstacle.style.width = width + 'px';
+            obstacle.style.height = height + 'px';
+            world.appendChild(obstacle);
+            obstacles.push({x, y, width, height});
+        }
+
+        function createCoin(x, y) {
+            const coin = document.createElement('div');
+            coin.className = 'coin';
+            coin.style.left = x + 'px';
+            coin.style.top = y + 'px';
+            world.appendChild(coin);
+            coins.push({x, y, element: coin, collected: false});
+        }
+
+        function updateCoinsRemaining() {
+            const remaining = coins.filter(c => !c.collected).length;
+            coinsRemainingDisplay.textContent = remaining;
+            goalLocked = remaining > 0;
+
+            if (goal) {
+                if (goalLocked) {
+                    goal.classList.add('locked');
+                } else {
+                    goal.classList.remove('locked');
+                }
+            }
+        }
+
+        function setupLevel(levelNum) {
+            levelTransitioning = false;
+            platforms = [];
+            obstacles = [];
+            coins = [];
+
+            world.querySelectorAll('.platform, .obstacle, .coin, .goal').forEach(el => el.remove());
+
+            createPlatform(0, 1600, 4000, 400);
+
+            const levelConfigs = {
+                1: {platforms: [[200, 1500, 100, 20], [450, 1400, 100, 20], [700, 1350, 100, 20], [950, 1300, 100, 20], [1200, 1350, 100, 20], [1500, 1400, 100, 20]], obstacles: [[200, 1480, 30, 20], [450, 1380, 30, 20], [700, 1330, 30, 20], [950, 1280, 30, 20]], coins: [[225, 1470], [475, 1370], [725, 1320], [975, 1270], [1225, 1320], [1525, 1370]], goalX: 1700, goalY: 1350},
+                2: {platforms: [[150, 1500, 80, 20], [320, 1420, 80, 20], [490, 1350, 80, 20], [660, 1280, 80, 20], [830, 1350, 80, 20], [1000, 1420, 80, 20], [1170, 1500, 80, 20]], obstacles: [[150, 1480, 30, 20], [320, 1400, 30, 20], [490, 1330, 30, 20], [660, 1260, 30, 20], [830, 1330, 30, 20], [1000, 1400, 30, 20]], coins: [[175, 1470], [345, 1390], [515, 1320], [685, 1250], [855, 1320], [1025, 1390], [1195, 1470]], goalX: 1300, goalY: 1300},
+                3: {platforms: [[100, 1500, 70, 20], [250, 1420, 70, 20], [400, 1350, 70, 20], [550, 1280, 70, 20], [700, 1200, 70, 20], [850, 1280, 70, 20], [1000, 1350, 70, 20], [1150, 1420, 70, 20], [1300, 1500, 70, 20]], obstacles: [[100, 1480, 40, 20], [250, 1400, 40, 20], [400, 1330, 40, 20], [550, 1260, 40, 20], [700, 1180, 40, 20], [850, 1260, 40, 20], [1000, 1330, 40, 20], [1150, 1400, 40, 20]], coins: [[120, 1470], [270, 1390], [420, 1320], [570, 1250], [720, 1170], [870, 1250], [1020, 1320], [1170, 1390], [1320, 1470]], goalX: 1500, goalY: 1250},
+                4: {platforms: [[100, 1480, 60, 20], [250, 1400, 60, 20], [400, 1320, 60, 20], [550, 1240, 60, 20], [700, 1160, 60, 20], [850, 1240, 60, 20], [1000, 1320, 60, 20], [1150, 1400, 60, 20], [1300, 1480, 60, 20], [1450, 1400, 60, 20]], obstacles: [[100, 1460, 35, 20], [250, 1380, 35, 20], [400, 1300, 35, 20], [550, 1220, 35, 20], [700, 1140, 35, 20], [850, 1220, 35, 20], [1000, 1300, 35, 20], [1150, 1380, 35, 20], [1300, 1460, 35, 20]], coins: [[120, 1450], [270, 1370], [420, 1290], [570, 1210], [720, 1130], [870, 1210], [1020, 1290], [1170, 1370], [1320, 1450], [1470, 1370]], goalX: 1650, goalY: 1300},
+                5: {platforms: [[80, 1480, 55, 20], [200, 1400, 55, 20], [320, 1330, 55, 20], [440, 1260, 55, 20], [560, 1190, 55, 20], [680, 1120, 55, 20], [800, 1190, 55, 20], [920, 1260, 55, 20], [1040, 1330, 55, 20], [1160, 1400, 55, 20], [1280, 1480, 55, 20]], obstacles: [[80, 1460, 40, 20], [200, 1380, 40, 20], [320, 1310, 40, 20], [440, 1240, 40, 20], [560, 1170, 40, 20], [680, 1100, 40, 20], [800, 1170, 40, 20], [920, 1240, 40, 20], [1040, 1310, 40, 20], [1160, 1380, 40, 20]], coins: [[105, 1450], [225, 1370], [345, 1300], [465, 1230], [585, 1160], [705, 1090], [825, 1160], [945, 1230], [1065, 1300], [1185, 1370], [1305, 1450]], goalX: 1500, goalY: 1350},
+                6: {platforms: [[80, 1480, 50, 20], [180, 1400, 50, 20], [280, 1330, 50, 20], [380, 1260, 50, 20], [480, 1190, 50, 20], [580, 1120, 50, 20], [680, 1050, 50, 20], [780, 1120, 50, 20], [880, 1190, 50, 20], [980, 1260, 50, 20], [1080, 1330, 50, 20], [1180, 1400, 50, 20], [1280, 1480, 50, 20]], obstacles: [[80, 1460, 40, 20], [180, 1380, 40, 20], [280, 1310, 40, 20], [380, 1240, 40, 20], [480, 1170, 40, 20], [580, 1100, 40, 20], [680, 1030, 40, 20], [780, 1100, 40, 20], [880, 1170, 40, 20], [980, 1240, 40, 20], [1080, 1310, 40, 20], [1180, 1380, 40, 20]], coins: [[105, 1450], [205, 1370], [305, 1300], [405, 1230], [505, 1160], [605, 1090], [705, 1020], [805, 1090], [905, 1160], [1005, 1230], [1105, 1300], [1205, 1370], [1305, 1450]], goalX: 1500, goalY: 1000}
+            };
+
+            const config = levelConfigs[levelNum];
+            config.platforms.forEach(p => createPlatform(p[0], p[1], p[2], p[3]));
+            config.obstacles.forEach(o => createObstacle(o[0], o[1], o[2], o[3]));
+            config.coins.forEach(c => createCoin(c[0], c[1]));
+
+            goalX = config.goalX;
+            goalY = config.goalY;
+
+            goal = document.createElement('div');
+            goal.className = 'goal locked';
+            goal.style.left = goalX + 'px';
+            goal.style.top = goalY + 'px';
+            world.appendChild(goal);
+
+            updateCoinsRemaining();
+            startCountdown();
+        }
+
+        function checkCollision(x, y, w, h, x2, y2, w2, h2) {
+            return x < x2 + w2 && x + w > x2 && y < y2 + h2 && y + h > y2;
+        }
+
+        function updateCamera() {
+            const targetCameraX = playerX - viewportWidth / 4;
+            const targetCameraY = playerY - viewportHeight / 2;
+
+            cameraX += (targetCameraX - cameraX) * 0.1;
+            cameraY += (targetCameraY - cameraY) * 0.1;
+
+            cameraX = Math.max(0, Math.min(cameraX, 4000 - viewportWidth));
+            cameraY = Math.max(0, Math.min(cameraY, 2000 - viewportHeight));
+
+            world.style.transform = `translate(${-cameraX}px, ${-cameraY}px)`;
+        }
+
+        function update() {
+            if (!gameActive || countdownActive) return;
+
+            if (keys['ArrowLeft'] || keys['a'] || touchLeftActive) {
+                playerVelX = -moveSpeed;
+            } else if (keys['ArrowRight'] || keys['d'] || touchRightActive) {
+                playerVelX = moveSpeed;
+            } else {
+                playerVelX = 0;
+            }
+
+            playerX += playerVelX;
+            playerVelY += gravity;
+            playerY += playerVelY;
+
+            if (playerX < 0) playerX = 0;
+            if (playerX + 30 > 4000) playerX = 3970;
+
+            for (let platform of platforms) {
+                if (checkCollision(playerX, playerY, 30, 40, platform.x, platform.y, platform.width, platform.height)) {
+                    if (playerVelY >= 0 && playerY + 40 - playerVelY <= platform.y + platform.height) {
+                        playerY = platform.y - 40;
+                        playerVelY = 0;
+                        isJumping = false;
+                        player.classList.remove('jumping');
+                    }
+                }
+            }
+
+            if (playerY > 1800) {
+                lives--;
+                livesDisplay.textContent = lives;
+                if (lives <= 0) {
+                    endGame('Game Over! Du hast verloren!');
+                } else {
+                    playerX = 100;
+                    playerY = 1500;
+                    playerVelY = 0;
+                }
+            }
+
+            for (let obstacle of obstacles) {
+                if (checkCollision(playerX, playerY, 30, 40, obstacle.x, obstacle.y, obstacle.width, obstacle.height)) {
+                    lives--;
+                    livesDisplay.textContent = lives;
+                    if (lives <= 0) {
+                        endGame('Game Over! Du wurdest getroffen!');
+                    } else {
+                        playerX = 100;
+                        playerY = 1500;
+                        playerVelY = 0;
+                    }
+                }
+            }
+
+            for (let coin of coins) {
+                if (!coin.collected && checkCollision(playerX, playerY, 30, 40, coin.x, coin.y, 20, 20)) {
+                    coin.collected = true;
+                    coin.element.classList.add('collected');
+                    score++;
+                    scoreDisplay.textContent = score;
+                    updateCoinsRemaining();
+                }
+            }
+
+            if (!levelTransitioning && !goalLocked && checkCollision(playerX, playerY, 30, 40, goalX, goalY, 50, 50)) {
+                levelTransitioning = true;
+                level++;
+                levelDisplay.textContent = level + '/6';
+
+                if (level > 6) {
+                    endGame('Du hast gewonnen! Alle 6 Level abgeschlossen!');
+                } else {
+                    playerX = 100;
+                    playerY = 1500;
+                    playerVelY = 0;
+                    playerVelX = 0;
+                    setupLevel(level);
+                }
+            }
+
+            player.style.left = playerX + 'px';
+            player.style.top = playerY + 'px';
+
+            updateCamera();
+        }
+
+        function endGame(message) {
+            gameActive = false;
+            gameOverScreen.style.display = 'block';
+            document.getElementById('gameOverTitle').textContent = message.split('!')[0] + '!';
+            document.getElementById('gameOverText').textContent = `Level: ${level}/6 | Münzen: ${score}`;
+        }
+
+        function gameLoop() {
+            update();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function requestFullscreen() {
+            const elem = document.documentElement;
+            if (elem.requestFullscreen) {
+                elem.requestFullscreen().catch(() => {});
+            } else if (elem.webkitRequestFullscreen) {
+                elem.webkitRequestFullscreen();
+            }
+        }
+
+        document.addEventListener('touchstart', requestFullscreen, { once: true });
+
+        function startGameFromOverlay(){
+            if(startOverlay) startOverlay.style.display='none';
+            requestFullscreen();
+            setupLevel(1);
+            gameLoop();
+        }
+
+        startButton.addEventListener('click', startGameFromOverlay);
+        startButton.addEventListener('touchstart', (e)=>{ e.preventDefault(); startGameFromOverlay(); }, {passive:false});
+    </script>
+</body>
+</html>
